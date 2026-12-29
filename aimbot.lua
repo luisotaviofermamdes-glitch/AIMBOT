@@ -3,6 +3,7 @@ local U=game:GetService("UserInputService")
 local R=game:GetService("RunService")
 local me=P.LocalPlayer
 local on=false
+local aimRange,lineRange=300,300
 local fov,smooth,pred=120,.25,.12
 local aim,menu=Enum.KeyCode.Q,Enum.KeyCode.Insert
 local waiting
@@ -11,8 +12,8 @@ gui.Name="GojoPvPAim"
 gui.ResetOnSpawn=false
 gui.Parent=me:WaitForChild("PlayerGui")
 local frame=Instance.new("Frame",gui)
-frame.Size=UDim2.fromOffset(240,330)
-frame.Position=UDim2.fromOffset(30,150)
+frame.Size=UDim2.fromOffset(240,390)
+frame.Position=UDim2.fromOffset(30,60)
 frame.BackgroundColor3=Color3.fromRGB(20,20,28)
 frame.Active=true
 frame.Draggable=true
@@ -65,6 +66,32 @@ button("Suavidade: 25%",175,function(b) smooth=smooth+.15 if smooth>1 then smoot
 button("Minimizar",210,function() frame.Visible=false end)
 button("Linha: ON",245,function(b) showLine=not showLine b.Text=showLine and "Linha: ON" or "Linha: OFF" line.Visible=false end)
 button("Hitbox: OFF",280,function(b) showHitbox=not showHitbox b.Text=showHitbox and "Hitbox: ON" or "Hitbox: OFF" hitbox.Visible=false end)
+local function rangeInput(label,y,initial,apply)
+ local l=Instance.new("TextLabel",frame)
+ l.Size=UDim2.fromOffset(142,25)
+ l.Position=UDim2.fromOffset(8,y)
+ l.BackgroundTransparency=1
+ l.TextColor3=Color3.new(1,1,1)
+ l.TextSize=12
+ l.Text=label
+ local b=Instance.new("TextBox",frame)
+ b.Size=UDim2.fromOffset(78,25)
+ b.Position=UDim2.fromOffset(154,y)
+ b.BackgroundColor3=Color3.fromRGB(48,36,75)
+ b.TextColor3=Color3.new(1,1,1)
+ b.Text=tostring(initial)
+ b.ClearTextOnFocus=false
+ Instance.new("UICorner",b)
+ local value=initial
+ b.FocusLost:Connect(function()
+  local n=tonumber(b.Text)
+  if n and n==n then value=math.floor(math.clamp(n,10,5000)) end
+  b.Text=tostring(value)
+  apply(value)
+ end)
+end
+rangeInput("Dist. Aimbot (studs)",315,aimRange,function(v) aimRange=v end)
+rangeInput("Dist. Linha (studs)",345,lineRange,function(v) lineRange=v end)
 U.InputBegan:Connect(function(i,processed)
  if processed or i.UserInputType~=Enum.UserInputType.Keyboard then return end
  if waiting then
@@ -82,6 +109,8 @@ R:BindToRenderStep("GojoAim",Enum.RenderPriority.Camera.Value+1,function()
  if not on then return end
  local c=workspace.CurrentCamera
  if not c then return end
+ local ownRoot=me.Character and me.Character:FindFirstChild("HumanoidRootPart")
+ if not ownRoot then return end
  local best,dist=nil,fov
  local center=c.ViewportSize/2
  local params=RaycastParams.new()
@@ -92,7 +121,7 @@ R:BindToRenderStep("GojoAim",Enum.RenderPriority.Camera.Value+1,function()
    local ch=p.Character
    local h=ch and ch:FindFirstChildOfClass("Humanoid")
    local root=ch and ch:FindFirstChild("HumanoidRootPart")
-   if h and h.Health>0 and root then
+   if h and h.Health>0 and root and (root.Position-ownRoot.Position).Magnitude<=aimRange then
     local v,visible=c:WorldToViewportPoint(root.Position)
     local d=(Vector2.new(v.X,v.Y)-center).Magnitude
     if visible and d<dist then
@@ -109,7 +138,7 @@ R:BindToRenderStep("GojoAim",Enum.RenderPriority.Camera.Value+1,function()
    hitbox.Visible=true
   end
   c.CFrame=c.CFrame:Lerp(CFrame.lookAt(c.CFrame.Position,best.Position+best.AssemblyLinearVelocity*pred),smooth)
-  if showLine then
+  if showLine and (best.Position-ownRoot.Position).Magnitude<=lineRange then
    local v,visible=c:WorldToViewportPoint(best.Position)
    if visible then
     local start=Vector2.new(c.ViewportSize.X/2,c.ViewportSize.Y-12)
