@@ -2,9 +2,12 @@ local P=game:GetService("Players")
 local U=game:GetService("UserInputService")
 local R=game:GetService("RunService")
 local me=P.LocalPlayer
+R:UnbindFromRenderStep("GojoAim")
+local pg=me:WaitForChild("PlayerGui")
+for _,name in ipairs({"GojoPvPAim","GojoTargetLine"}) do local old=pg:FindFirstChild(name) if old then old:Destroy() end end
 local on=false
-local aimRange,lineRange=300,300
-local fov,smooth,pred=120,.25,.12
+local aimRange,lineRange=150,150
+local fov,smooth,pred=90,.4,.08
 local aim,menu=Enum.KeyCode.Q,Enum.KeyCode.Insert
 local waiting
 local gui=Instance.new("ScreenGui")
@@ -40,7 +43,7 @@ hitbox.Parent=gui
 local title=Instance.new("TextLabel",frame)
 title.Size=UDim2.new(1,0,0,32)
 title.BackgroundTransparency=1
-title.Text="GOJO | PvP AIM"
+title.Text="GOJO | PvP AIM V1.4"
 title.TextColor3=Color3.fromRGB(180,130,255)
 title.TextSize=18
 local function button(t,y,fn)
@@ -61,8 +64,8 @@ local toggle=button("Aimbot: OFF",35,function(b)
 end)
 local ab=button("Tecla Aimbot: Q",70,function(b) waiting="aim" b.Text="Pressione uma tecla..." end)
 local mb=button("Tecla Menu: Insert",105,function(b) waiting="menu" b.Text="Pressione uma tecla..." end)
-button("FOV: 120",140,function(b) fov=fov+30 if fov>300 then fov=60 end b.Text="FOV: "..fov end)
-button("Suavidade: 25%",175,function(b) smooth=smooth+.15 if smooth>1 then smooth=.1 end b.Text="Suavidade: "..math.floor(smooth*100).."%" end)
+button("FOV: 90",140,function(b) fov=fov+30 if fov>300 then fov=60 end b.Text="FOV: "..fov end)
+button("Suavidade: 40%",175,function(b) smooth=smooth+.15 if smooth>1 then smooth=.1 end b.Text="Suavidade: "..math.floor(smooth*100).."%" end)
 button("Minimizar",210,function() frame.Visible=false end)
 button("Linha: ON",245,function(b) showLine=not showLine b.Text=showLine and "Linha: ON" or "Linha: OFF" line.Visible=false end)
 button("Hitbox: OFF",280,function(b) showHitbox=not showHitbox b.Text=showHitbox and "Hitbox: ON" or "Hitbox: OFF" hitbox.Visible=false end)
@@ -92,7 +95,7 @@ local function rangeInput(label,y,initial,apply)
 end
 rangeInput("Dist. Aimbot (studs)",315,aimRange,function(v) aimRange=v end)
 rangeInput("Dist. Linha (studs)",345,lineRange,function(v) lineRange=v end)
-U.InputBegan:Connect(function(i,processed)
+local inputConnection=U.InputBegan:Connect(function(i,processed)
  if processed or i.UserInputType~=Enum.UserInputType.Keyboard then return end
  if waiting then
   if waiting=="aim" and i.KeyCode~=menu then aim=i.KeyCode elseif waiting=="menu" and i.KeyCode~=aim then menu=i.KeyCode end
@@ -102,7 +105,8 @@ U.InputBegan:Connect(function(i,processed)
  elseif i.KeyCode==aim then on=not on toggle.Text=on and "Aimbot: ON" or "Aimbot: OFF"
  elseif i.KeyCode==menu then frame.Visible=not frame.Visible end
 end)
-R:BindToRenderStep("GojoAim",Enum.RenderPriority.Camera.Value+1,function()
+gui.Destroying:Connect(function() inputConnection:Disconnect() end)
+R:BindToRenderStep("GojoAim",Enum.RenderPriority.Camera.Value+2,function(dt)
  line.Visible=false
  hitbox.Visible=false
  hitbox.Adornee=nil
@@ -111,7 +115,7 @@ R:BindToRenderStep("GojoAim",Enum.RenderPriority.Camera.Value+1,function()
  if not c then return end
  local ownRoot=me.Character and me.Character:FindFirstChild("HumanoidRootPart")
  if not ownRoot then return end
- local best,dist=nil,fov
+ local best,dist=nil,math.huge
  local center=c.ViewportSize/2
  local params=RaycastParams.new()
  params.FilterType=Enum.RaycastFilterType.Exclude
@@ -124,9 +128,10 @@ R:BindToRenderStep("GojoAim",Enum.RenderPriority.Camera.Value+1,function()
    if h and h.Health>0 and root and (root.Position-ownRoot.Position).Magnitude<=aimRange then
     local v,visible=c:WorldToViewportPoint(root.Position)
     local d=(Vector2.new(v.X,v.Y)-center).Magnitude
-    if visible and d<dist then
+    local worldDist=(root.Position-ownRoot.Position).Magnitude
+    if visible and d<=fov and worldDist<dist then
      local hit=workspace:Raycast(c.CFrame.Position,root.Position-c.CFrame.Position,params)
-     if not hit or hit.Instance:IsDescendantOf(ch) then best,dist=root,d end
+     if not hit or hit.Instance:IsDescendantOf(ch) then best,dist=root,worldDist end
     end
    end
   end
@@ -137,7 +142,7 @@ R:BindToRenderStep("GojoAim",Enum.RenderPriority.Camera.Value+1,function()
    hitbox.Size=best.Size
    hitbox.Visible=true
   end
-  c.CFrame=c.CFrame:Lerp(CFrame.lookAt(c.CFrame.Position,best.Position+best.AssemblyLinearVelocity*pred),smooth)
+  c.CFrame=c.CFrame:Lerp(CFrame.lookAt(c.CFrame.Position,best.Position+best.AssemblyLinearVelocity*pred),1-(1-smooth)^(math.min(dt,.1)*60))
   if showLine and (best.Position-ownRoot.Position).Magnitude<=lineRange then
    local v,visible=c:WorldToViewportPoint(best.Position)
    if visible then
