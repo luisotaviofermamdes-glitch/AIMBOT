@@ -11,12 +11,23 @@ gui.Name="GojoPvPAim"
 gui.ResetOnSpawn=false
 gui.Parent=me:WaitForChild("PlayerGui")
 local frame=Instance.new("Frame",gui)
-frame.Size=UDim2.fromOffset(240,260)
+frame.Size=UDim2.fromOffset(240,295)
 frame.Position=UDim2.fromOffset(30,150)
 frame.BackgroundColor3=Color3.fromRGB(20,20,28)
 frame.Active=true
 frame.Draggable=true
 Instance.new("UICorner",frame)
+local tracerGui=Instance.new("ScreenGui",gui.Parent)
+tracerGui.Name="GojoTargetLine"
+tracerGui.IgnoreGuiInset=true
+tracerGui.ResetOnSpawn=false
+tracerGui.DisplayOrder=1
+local line=Instance.new("Frame",tracerGui)
+line.AnchorPoint=Vector2.new(.5,.5)
+line.BackgroundColor3=Color3.fromRGB(180,130,255)
+line.BorderSizePixel=0
+line.Visible=false
+local showLine=true
 local title=Instance.new("TextLabel",frame)
 title.Size=UDim2.new(1,0,0,32)
 title.BackgroundTransparency=1
@@ -44,6 +55,7 @@ local mb=button("Tecla Menu: Insert",105,function(b) waiting="menu" b.Text="Pres
 button("FOV: 120",140,function(b) fov=fov+30 if fov>300 then fov=60 end b.Text="FOV: "..fov end)
 button("Suavidade: 25%",175,function(b) smooth=smooth+.15 if smooth>1 then smooth=.1 end b.Text="Suavidade: "..math.floor(smooth*100).."%" end)
 button("Minimizar",210,function() frame.Visible=false end)
+button("Linha: ON",245,function(b) showLine=not showLine b.Text=showLine and "Linha: ON" or "Linha: OFF" line.Visible=false end)
 U.InputBegan:Connect(function(i,processed)
  if processed or i.UserInputType~=Enum.UserInputType.Keyboard then return end
  if waiting then
@@ -55,6 +67,7 @@ U.InputBegan:Connect(function(i,processed)
  elseif i.KeyCode==menu then frame.Visible=not frame.Visible end
 end)
 R:BindToRenderStep("GojoAim",Enum.RenderPriority.Camera.Value+1,function()
+ line.Visible=false
  if not on then return end
  local c=workspace.CurrentCamera
  if not c then return end
@@ -78,5 +91,20 @@ R:BindToRenderStep("GojoAim",Enum.RenderPriority.Camera.Value+1,function()
    end
   end
  end
- if best then c.CFrame=c.CFrame:Lerp(CFrame.lookAt(c.CFrame.Position,best.Position+best.AssemblyLinearVelocity*pred),smooth) end
+ if best then
+  c.CFrame=c.CFrame:Lerp(CFrame.lookAt(c.CFrame.Position,best.Position+best.AssemblyLinearVelocity*pred),smooth)
+  if showLine then
+   local v,visible=c:WorldToViewportPoint(best.Position)
+   if visible then
+    local start=Vector2.new(c.ViewportSize.X/2,c.ViewportSize.Y-12)
+    local finish=Vector2.new(v.X,v.Y)
+    local delta=finish-start
+    local mid=(start+finish)/2
+    line.Position=UDim2.fromOffset(mid.X,mid.Y)
+    line.Size=UDim2.fromOffset(delta.Magnitude,2)
+    line.Rotation=math.deg(math.atan2(delta.Y,delta.X))
+    line.Visible=true
+   end
+  end
+ end
 end)
